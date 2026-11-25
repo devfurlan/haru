@@ -5,7 +5,7 @@ import 'server-only';
 // padrão do bot do WhatsApp (apps/bot/src/lib/openai/responses.ts), enxuto pro suporte.
 // Fail-soft: qualquer erro vira uma resposta de fallback (nunca derruba o chat).
 
-export const SUPPORT_MODEL = 'gpt-5-mini';
+export const SUPPORT_MODEL = 'gpt-6.2-sol';
 const MAX_TOOL_HOPS = 6;
 
 export type SupportTurn = { role: 'user' | 'assistant'; content: string };

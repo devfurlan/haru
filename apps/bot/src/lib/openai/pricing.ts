@@ -16,6 +16,8 @@ export interface ModelPricing {
 }
 
 const PRICING: Record<string, ModelPricing> = {
+  // gpt-6.2-sol: input $2.00/M, cached input $0.10/M, output $10.00/M.
+  'gpt-6.2-sol': { input: 2.0, cachedInput: 0.1, output: 10.0 },
   // gpt-5-mini: input $0.25/M, cached input $0.025/M (90% off), output $2.00/M.
   'gpt-5-mini': { input: 0.25, cachedInput: 0.025, output: 2.0 },
   // gpt-5: input $1.25/M, cached input $0.125/M, output $10.00/M.
