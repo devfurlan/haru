@@ -16,7 +16,7 @@ import { createAppointmentSeries } from '@/lib/appointment-series';
 import { isSlotFrozenByWaitlist } from '@/lib/waitlist';
 import { type AvailableSlotWithProfessionals, localWallTimeToUtc } from '@haru/shared';
 import { requireUserAndTenant } from '@/lib/auth';
-import { panelRole } from '@/lib/permissions';
+import { dataScope, panelRole } from '@/lib/permissions';
 import {
   getServiceDaySlots,
   getServiceProfessionals,
@@ -217,13 +217,17 @@ const createSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  // Cliente já cadastrado (escolhido na busca). Presente = ignora telefone/nome.
+  contactId: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  // Cliente novo. Normaliza pra E.164 (mesmo formato do banco/bot) - senão o agendamento
+  // manual cria um contato divergente que o bot nunca reencontra. Validado só sem contactId.
   contactPhone: z
     .string()
-    .min(8, 'Telefone obrigatório')
-    // Normaliza pra E.164 (mesmo formato do banco/bot) - senão o agendamento manual
-    // cria um contato divergente que o bot nunca reencontra.
-    .transform(normalizePhoneBR)
-    .refine((v) => /^55\d{10,11}$/.test(v), { message: 'Telefone inválido - use DDD + número' }),
+    .optional()
+    .transform((v) => normalizePhoneBR(v ?? '')),
   contactName: z
     .string()
     .max(80)
@@ -240,6 +244,61 @@ const createSchema = z.object({
   occurrences: z.coerce.number().int().min(2).max(12).optional(),
 });
 
+export interface ClientSearchHit {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  /** Tem conta no app (cadastro próprio do cliente). */
+  hasAccount: boolean;
+}
+
+/**
+ * Busca clientes do tenant pro agendamento manual: nome, e-mail ou dígitos do telefone.
+ * Profissional só acha quem ele já atendeu (mesmo escopo de /clients).
+ *
+ * ponytail: `contains` insensitive não ignora acento ("Jose" não acha "José"); trocar por
+ * unaccent/coluna normalizada se virar reclamação.
+ */
+export async function searchClients(query: string): Promise<ClientSearchHit[]> {
+  const user = await requireUserAndTenant();
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const digits = q.replace(/\D/g, '');
+  const ownProId = dataScope(panelRole(user)) === 'own' ? user.id : undefined;
+
+  const contacts = await prisma.contact.findMany({
+    where: {
+      tenantId: user.tenant.id,
+      ...(ownProId ? { appointments: { some: { professionalId: ownProId } } } : {}),
+      OR: [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { customerAccount: { name: { contains: q, mode: 'insensitive' } } },
+        { customerAccount: { email: { contains: q, mode: 'insensitive' } } },
+        ...(digits.length >= 4 ? [{ phone: { contains: digits } }] : []),
+      ],
+    },
+    orderBy: [{ updatedAt: 'desc' }],
+    take: 8,
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      email: true,
+      customerAccount: { select: { name: true, email: true } },
+    },
+  });
+
+  return contacts.map((c) => ({
+    id: c.id,
+    name: c.name ?? c.customerAccount?.name ?? null,
+    phone: c.phone,
+    email: c.email ?? c.customerAccount?.email ?? null,
+    hasAccount: !!c.customerAccount,
+  }));
+}
+
 export type CreateAppointmentResult =
   | { error: string }
   | { ok: true; createdCount: number; skipped: string[]; beyondHorizon: number }
@@ -255,7 +314,8 @@ export async function createManualAppointment(
   const parsed = createSchema.safeParse({
     serviceId: formData.get('serviceId'),
     professionalId: formData.get('professionalId') ?? undefined,
-    contactPhone: formData.get('contactPhone'),
+    contactId: formData.get('contactId') ?? undefined,
+    contactPhone: formData.get('contactPhone') ?? undefined,
     contactName: formData.get('contactName'),
     startsAtIso: formData.get('startsAtIso'),
     encaixe: formData.get('encaixe') === 'on' ? 'on' : undefined,
@@ -270,6 +330,19 @@ export async function createManualAppointment(
 
   // Profissional só agenda pra SI: ignora o profissional pedido e força ele mesmo.
   if (panelRole(user) === 'PROFESSIONAL') parsed.data.professionalId = user.id;
+
+  const { contactId: pickedContactId, contactPhone, contactName } = parsed.data;
+  if (!pickedContactId && !contactPhone) return { error: 'Escolha ou cadastre o cliente' };
+  if (!pickedContactId && !/^55\d{10,11}$/.test(contactPhone)) {
+    return { error: 'Telefone inválido - use DDD + número' };
+  }
+  if (pickedContactId) {
+    const owned = await prisma.contact.findFirst({
+      where: { id: pickedContactId, tenantId: tenant.id },
+      select: { id: true },
+    });
+    if (!owned) return { error: 'Cliente não encontrado' };
+  }
 
   // Encaixe libera as 24h e a sobreposição de agendamentos. Disponível pra qualquer
   // usuário do painel (OWNER ou STAFF) - o cliente final agenda pelo WhatsApp e nem
@@ -341,18 +414,29 @@ export async function createManualAppointment(
     professionalId = resolved.professionalId;
   }
 
-  // Upsert do contato - não cria Conversation (não faz sentido sem mensagens)
-  const contact = await prisma.contact.upsert({
-    where: {
-      tenantId_phone: { tenantId: tenant.id, phone: parsed.data.contactPhone },
-    },
-    update: parsed.data.contactName ? { name: parsed.data.contactName } : {},
-    create: {
-      tenantId: tenant.id,
-      phone: parsed.data.contactPhone,
-      name: parsed.data.contactName,
-    },
-  });
+  // Cliente escolhido na busca: usa o cadastro como está. Cliente novo: upsert por
+  // telefone (não cria Conversation - não faz sentido sem mensagens) e, se já existe uma
+  // conta do app com esse número VERIFICADO, vincula - mesma regra do claimContactsByPhone,
+  // senão o cliente não vê no app o horário que o dono marcou.
+  const contact = pickedContactId
+    ? { id: pickedContactId }
+    : await prisma.contact.upsert({
+        where: { tenantId_phone: { tenantId: tenant.id, phone: contactPhone } },
+        update: contactName ? { name: contactName } : {},
+        create: { tenantId: tenant.id, phone: contactPhone, name: contactName },
+      });
+  if (!pickedContactId) {
+    const account = await prisma.customerAccount.findFirst({
+      where: { phone: contactPhone },
+      select: { id: true },
+    });
+    if (account) {
+      await prisma.contact.updateMany({
+        where: { id: contact.id, customerAccountId: null },
+        data: { customerAccountId: account.id },
+      });
+    }
+  }
 
   const frequency = parsed.data.frequency;
 

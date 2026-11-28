@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 
 import { SlotPicker } from '@/components/slot-picker';
@@ -10,6 +10,7 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RECURRENCE_OCCURRENCE_OPTIONS, type RecurrenceFrequency } from '@/lib/recurrence';
+import { formatPhoneBR, maskPhoneBRInput } from '@haru/shared';
 
 const SELECT_CLS =
   'flex h-11 w-full rounded-xl border border-edge bg-cream px-3.5 text-sm text-ink outline-none focus:border-green-deep';
@@ -17,6 +18,8 @@ const SELECT_CLS =
 import {
   createManualAppointment,
   getTenantAvailableSlots,
+  searchClients,
+  type ClientSearchHit,
   type CreateAppointmentResult,
 } from '../actions';
 
@@ -62,6 +65,177 @@ function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m === 0 ? `${h}h` : `${h}h${m}min`;
+}
+
+/**
+ * Escolhe o cliente: busca no cadastro do estabelecimento (inclui quem se cadastrou no app
+ * e já é cliente daqui) ou cai pro cadastro rápido (telefone + nome) de cliente novo.
+ * Emite `contactId` (escolhido) OU `contactPhone`/`contactName` (novo).
+ */
+function ClientPicker() {
+  const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<ClientSearchHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [picked, setPicked] = useState<ClientSearchHit | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [newPhone, setNewPhone] = useState('');
+  const [newName, setNewName] = useState('');
+
+  useEffect(() => {
+    const q = query.trim();
+    if (picked || isNew || q.length < 2) {
+      setHits([]);
+      return;
+    }
+    let stale = false;
+    setSearching(true);
+    const t = setTimeout(() => {
+      searchClients(q)
+        .then((r) => !stale && setHits(r))
+        .finally(() => !stale && setSearching(false));
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [query, picked, isNew]);
+
+  function startNew() {
+    // Aproveita o que já foi digitado: dígitos viram telefone, texto vira nome.
+    const q = query.trim();
+    if (/\d{4,}/.test(q)) setNewPhone(maskPhoneBRInput(q));
+    else if (q) setNewName(q);
+    setIsNew(true);
+  }
+
+  if (picked) {
+    const detail = formatPhoneBR(picked.phone) || picked.email;
+    return (
+      <div className="space-y-2">
+        <Label>Cliente</Label>
+        <div className="border-edge bg-cream flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
+          <div className="min-w-0 text-sm">
+            <p className="text-ink truncate font-medium">
+              {picked.name ?? 'Sem nome'}
+              {picked.hasAccount && (
+                <span className="bg-chip text-green-emph ml-2 rounded-full px-2 py-0.5 text-xs font-normal">
+                  App
+                </span>
+              )}
+            </p>
+            {detail && <p className="text-ink-70 truncate text-xs">{detail}</p>}
+          </div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setPicked(null)}>
+            Trocar
+          </Button>
+        </div>
+        <input type="hidden" name="contactId" value={picked.id} />
+      </div>
+    );
+  }
+
+  if (isNew) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label>Cliente novo</Label>
+          <button
+            type="button"
+            className="text-ink-70 text-xs underline underline-offset-4"
+            onClick={() => setIsNew(false)}
+          >
+            Buscar cliente cadastrado
+          </button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="contactPhone">Telefone do cliente</Label>
+            <Input
+              id="contactPhone"
+              name="contactPhone"
+              type="tel"
+              inputMode="numeric"
+              placeholder="(11) 98765-4321"
+              required
+              value={newPhone}
+              onChange={(e) => setNewPhone(maskPhoneBRInput(e.target.value))}
+            />
+            <p className="text-muted-foreground text-xs">Com DDD.</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="contactName">Nome (opcional)</Label>
+            <Input
+              id="contactName"
+              name="contactName"
+              placeholder="Maria Silva"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const q = query.trim();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="clientSearch">Cliente</Label>
+      <Input
+        id="clientSearch"
+        placeholder="Buscar por nome, telefone ou e-mail"
+        autoComplete="off"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {q.length >= 2 && (
+        <div className="border-edge bg-cream overflow-hidden rounded-xl border">
+          {hits.map((c) => {
+            const detail = formatPhoneBR(c.phone) || c.email;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className="border-edge hover:bg-chip flex w-full items-center justify-between gap-3 border-b px-3.5 py-2.5 text-left text-sm last:border-b-0"
+                onClick={() => setPicked(c)}
+              >
+                <span className="min-w-0">
+                  <span className="text-ink block truncate font-medium">
+                    {c.name ?? 'Sem nome'}
+                  </span>
+                  {detail && <span className="text-ink-70 block truncate text-xs">{detail}</span>}
+                </span>
+                {c.hasAccount && (
+                  <span className="bg-chip text-green-emph shrink-0 rounded-full px-2 py-0.5 text-xs">
+                    App
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {!searching && hits.length === 0 && (
+            <p className="text-ink-70 px-3.5 py-2.5 text-sm">Nenhum cliente encontrado.</p>
+          )}
+          <button
+            type="button"
+            className="text-green-emph hover:bg-chip w-full px-3.5 py-2.5 text-left text-sm font-medium"
+            onClick={startNew}
+          >
+            + Cadastrar cliente novo
+          </button>
+        </div>
+      )}
+      {q.length < 2 && (
+        <button
+          type="button"
+          className="text-ink-70 text-xs underline underline-offset-4"
+          onClick={startNew}
+        >
+          Ou cadastrar cliente novo
+        </button>
+      )}
+    </div>
+  );
 }
 
 function SubmitButton({ disabled }: { disabled: boolean }) {
@@ -121,13 +295,13 @@ export function NewAppointmentForm({
     );
     return (
       <div className="space-y-4">
-        <div className="rounded-2xl border border-green-bright/40 bg-chip p-4 text-sm text-ink">
-          <p className="font-semibold text-green-emph">
+        <div className="border-green-bright/40 bg-chip text-ink rounded-2xl border p-4 text-sm">
+          <p className="text-green-emph font-semibold">
             Série criada: {state.createdCount}{' '}
             {state.createdCount === 1 ? 'agendamento' : 'agendamentos'}.
           </p>
           {skippedFmt.length > 0 && (
-            <div className="mt-2 text-ink-70">
+            <div className="text-ink-70 mt-2">
               <p>Pulamos {skippedFmt.length} por horário ocupado ou fora do expediente:</p>
               <ul className="mt-1 list-inside list-disc">
                 {skippedFmt.map((d, i) => (
@@ -137,7 +311,7 @@ export function NewAppointmentForm({
             </div>
           )}
           {state.beyondHorizon > 0 && (
-            <p className="mt-2 text-ink-70">
+            <p className="text-ink-70 mt-2">
               {state.beyondHorizon}{' '}
               {state.beyondHorizon === 1 ? 'ocorrência ficou' : 'ocorrências ficaram'} além do
               limite de 90 dias e não {state.beyondHorizon === 1 ? 'foi' : 'foram'} criada
@@ -154,25 +328,7 @@ export function NewAppointmentForm({
 
   return (
     <form action={formAction} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="contactPhone">Telefone do cliente</Label>
-          <Input
-            id="contactPhone"
-            name="contactPhone"
-            type="tel"
-            inputMode="numeric"
-            placeholder="5511987654321"
-            required
-          />
-          <p className="text-muted-foreground text-xs">Só dígitos, com DDI (55) e DDD.</p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="contactName">Nome (opcional)</Label>
-          <Input id="contactName" name="contactName" placeholder="Maria Silva" />
-        </div>
-      </div>
+      <ClientPicker />
 
       <div className="space-y-2">
         <Label htmlFor="serviceId">Serviço</Label>
