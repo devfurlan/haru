@@ -316,7 +316,7 @@ export async function createManualAppointment(
     professionalId: formData.get('professionalId') ?? undefined,
     contactId: formData.get('contactId') ?? undefined,
     contactPhone: formData.get('contactPhone') ?? undefined,
-    contactName: formData.get('contactName'),
+    contactName: formData.get('contactName') ?? undefined,
     startsAtIso: formData.get('startsAtIso'),
     encaixe: formData.get('encaixe') === 'on' ? 'on' : undefined,
     encaixeDate: formData.get('encaixeDate') ?? undefined,
