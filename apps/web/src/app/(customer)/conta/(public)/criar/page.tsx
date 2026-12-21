@@ -14,7 +14,8 @@ export default async function CustomerSignupPage() {
     <>
       <AuthTitle plain="Criar sua" accent="conta" subtitle="Leva um minuto. Depois é só marcar." />
 
-      <div className="mt-[22px]">
+      <div className="mt-[22px] space-y-3">
+        <GoogleAuthButton provider="apple" />
         <GoogleAuthButton />
       </div>
 
@@ -30,7 +31,10 @@ export default async function CustomerSignupPage() {
       </p>
       <p className="text-muted-foreground border-edge mt-4 border-t pt-3 text-center text-xs">
         Tem um negócio e quer receber agendamentos?{' '}
-        <Link href="/signup" className="text-foreground font-medium underline-offset-4 hover:underline">
+        <Link
+          href="/signup"
+          className="text-foreground font-medium underline-offset-4 hover:underline"
+        >
           Criar conta da empresa
         </Link>
       </p>

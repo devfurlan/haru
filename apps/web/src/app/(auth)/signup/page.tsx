@@ -27,7 +27,8 @@ export default async function SignupPage({
         subtitle="Cadastre seu estabelecimento e comece a usar o Demandaê."
       />
 
-      <div className="mt-[26px]">
+      <div className="mt-[26px] space-y-3">
+        <GoogleAuthButton provider="apple" flow="owner" plano={plano ?? undefined} />
         <GoogleAuthButton flow="owner" plano={plano ?? undefined} />
       </div>
 

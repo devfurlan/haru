@@ -11,7 +11,7 @@ import { LoginForm } from './login-form';
 // Mensagens dos erros que o /auth/callback (OAuth) devolve por query.
 const OAUTH_ERRORS: Record<string, string> = {
   'email-existente': 'Esse e-mail já tem uma conta com senha. Entre com e-mail e senha.',
-  oauth: 'Não foi possível entrar com o Google. Tente novamente.',
+  oauth: 'Não foi possível entrar com Google/Apple. Tente novamente.',
 };
 
 export default async function LoginPage({
@@ -41,7 +41,10 @@ export default async function LoginPage({
 
       <AuthDivider />
 
-      <GoogleAuthButton />
+      <div className="space-y-3">
+        <GoogleAuthButton provider="apple" />
+        <GoogleAuthButton />
+      </div>
 
       <p className="text-sub mt-5 text-center text-[13px] font-medium">
         Novo por aqui?{' '}
