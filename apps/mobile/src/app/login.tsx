@@ -1,14 +1,9 @@
 import { Link, Redirect } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppleAuthButton } from '@/components/apple-auth-button';
 import { GoogleAuthButton } from '@/components/google-auth-button';
 import { Logo } from '@/components/logo';
 import { PasswordInput } from '@/components/password-input';
@@ -38,8 +33,7 @@ export default function LoginScreen() {
       if (signInError) {
         // Distingue credencial inválida (400) de falha de rede - senão qualquer erro
         // vira "senha errada" e confunde (ex.: backend fora do ar / device sem alcance).
-        const invalid =
-          signInError.status === 400 || signInError.code === 'invalid_credentials';
+        const invalid = signInError.status === 400 || signInError.code === 'invalid_credentials';
         setError(
           invalid
             ? 'E-mail ou senha incorretos.'
@@ -58,10 +52,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView className="bg-cream flex-1" edges={['top', 'bottom']}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        className="flex-1"
-      >
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
         <ScrollView
           className="flex-1"
           contentContainerClassName="grow px-6 pb-6 pt-1"
@@ -73,7 +64,12 @@ export default function LoginScreen() {
 
             <Text
               className="text-ink mt-[26px]"
-              style={{ fontFamily: 'Fraunces_500Medium', fontSize: 30, lineHeight: 33, letterSpacing: -0.5 }}
+              style={{
+                fontFamily: 'Fraunces_500Medium',
+                fontSize: 30,
+                lineHeight: 33,
+                letterSpacing: -0.5,
+              }}
             >
               Que bom{' '}
               <Text className="text-green-deep" style={{ fontFamily: 'Fraunces_500Medium_Italic' }}>
@@ -143,7 +139,10 @@ export default function LoginScreen() {
               <View className="bg-edge h-px flex-1" />
             </View>
 
-            <GoogleAuthButton onError={setError} label="Entrar com Google" />
+            <View className="gap-3">
+              <AppleAuthButton onError={setError} mode="signIn" />
+              <GoogleAuthButton onError={setError} label="Entrar com Google" />
+            </View>
 
             <Link href="/signup" asChild>
               <Pressable className="mt-5">

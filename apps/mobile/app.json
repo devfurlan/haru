@@ -13,6 +13,14 @@
     "icon": "./assets/images/icon.png",
     "scheme": "demandae",
     "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.demandae.app",
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
     "android": {
       "package": "com.demandae.app",
       "googleServicesFile": "./google-services.json",
@@ -44,6 +52,7 @@
         }
       ],
       "expo-secure-store",
+      "expo-apple-authentication",
       "expo-font",
       [
         "expo-location",

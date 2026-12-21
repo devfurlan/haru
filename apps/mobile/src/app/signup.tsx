@@ -13,6 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { maskPhoneBRInput } from '@haru/shared';
 
+import { AppleAuthButton } from '@/components/apple-auth-button';
 import { GoogleAuthButton } from '@/components/google-auth-button';
 import { PasswordInput } from '@/components/password-input';
 import { PressScale } from '@/components/press-scale';
@@ -72,10 +73,7 @@ export default function SignupScreen() {
 
   return (
     <SafeAreaView className="bg-cream flex-1">
-      <KeyboardAvoidingView
-        behavior="padding"
-        className="flex-1"
-      >
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
         <ScrollView
           contentContainerClassName="px-6 pt-1.5 pb-4"
           keyboardShouldPersistTaps="handled"
@@ -108,7 +106,8 @@ export default function SignupScreen() {
             Leva um minuto. Depois é só marcar.
           </Text>
 
-          <View className="mt-[18px]">
+          <View className="mt-[18px] gap-3">
+            <AppleAuthButton onError={setError} />
             <GoogleAuthButton onError={setError} />
           </View>
 
@@ -198,7 +197,7 @@ export default function SignupScreen() {
         </ScrollView>
 
         {/* Rodapé fixo: ação principal + termos, como no mockup */}
-        <View className="bg-cream px-6 pt-3 pb-[34px]">
+        <View className="bg-cream px-6 pb-[34px] pt-3">
           {error ? <Text className="text-destructive mb-3 text-sm">{error}</Text> : null}
 
           <PressScale
