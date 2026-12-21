@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const TEAM_ID = 'RRXGA4T7VR';
-const KEY_ID = '93HUR3ZNBZ';
+const KEY_ID = 'MVVVGQT9QQ';
 const SERVICES_ID = 'com.demandae.web';
 const SUPABASE_PROJECT_REF = 'rmhlslarbamcqxdxfope';
 const MAX_AGE_SECONDS = 180 * 24 * 60 * 60; // teto da Apple: 6 meses
