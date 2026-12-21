@@ -3,12 +3,13 @@ import type { NextRequest } from 'next/server';
 
 import { prisma } from '@haru/database';
 
+import { APPLE_SERVICES_ID, saveAppleRefreshToken } from '@/lib/apple';
 import { ensureCustomerAccount } from '@/lib/customer-auth';
 import { safeInternalPath } from '@/lib/safe-redirect';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * Retorno do OAuth (Google) da ÁREA DO CLIENTE. O provider volta com `?code=...`;
+ * Retorno do OAuth (Google/Apple) da ÁREA DO CLIENTE. O provider volta com `?code=...`;
  * a gente troca por sessão (cookie) no servidor e garante o CustomerAccount do
  * domínio - o mesmo botão serve login e cadastro. Espelha /auth/confirm (que faz o
  * mesmo exchange pros links de e-mail), mas provisiona a conta do cliente.
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   if (!code) redirect('/login?error=oauth');
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) redirect('/login?error=oauth');
 
   const {
@@ -55,6 +56,13 @@ export async function GET(request: NextRequest) {
   // tela tem "Pular por agora"). Nunca barra: quem pula segue normal, agenda sem WhatsApp
   // (é confirmado por e-mail/app). Em logins recorrentes (created=false) não reempurra.
   const account = result.ok;
+
+  // Login com Apple (o botão manda provider=apple): guarda o refresh token pra revogar
+  // na exclusão da conta. O Supabase só devolve o token aqui, nessa troca.
+  const appleRefresh = exchanged.session?.provider_refresh_token;
+  if (searchParams.get('provider') === 'apple' && appleRefresh) {
+    await saveAppleRefreshToken(account.id, APPLE_SERVICES_ID, appleRefresh);
+  }
   if (result.created && !account.phone && !account.pendingPhone) {
     redirect(`/conta/whatsapp?next=${encodeURIComponent(next)}`);
   }

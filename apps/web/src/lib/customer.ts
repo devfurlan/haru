@@ -4,6 +4,7 @@ import type { AppointmentStatus, CustomerAccount, PaymentStatus } from '@haru/da
 import { isoDateInTz, isValidCpfCnpj, normalizePhoneBR, onlyDigits } from '@haru/shared';
 import { decryptNullable, encryptSecret } from '@haru/payments';
 
+import { revokeAppleToken } from '@/lib/apple';
 import { isReviewable } from '@/lib/appointment-status';
 import { claimContactsByPhone } from '@/lib/customer-claim';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
@@ -485,6 +486,8 @@ export async function changeCustomerPhone(
 export async function deleteCustomerAccount(
   account: CustomerAccount,
 ): Promise<CustomerMutationResult> {
+  // Entrou com Apple: revoga o acesso na Apple antes de sumir com o token (App Store 5.1.1(v)).
+  await revokeAppleToken(account);
   await prisma.customerAccount.delete({ where: { id: account.id } });
   await getSupabaseAdmin()
     .auth.admin.deleteUser(account.authId)

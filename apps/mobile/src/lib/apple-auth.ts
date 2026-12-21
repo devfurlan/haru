@@ -40,7 +40,8 @@ export async function signInWithApple(): Promise<GoogleAuthResult> {
   if (fullName) await supabase.auth.updateUser({ data: { full_name: fullName } });
 
   try {
-    await api.oauthEnsure();
+    // authorizationCode vai junto: o backend troca por refresh token pra revogar na exclusão.
+    await api.oauthEnsure(credential.authorizationCode);
   } catch (e) {
     await supabase.auth.signOut();
     const status = e instanceof ApiError ? e.status : undefined;

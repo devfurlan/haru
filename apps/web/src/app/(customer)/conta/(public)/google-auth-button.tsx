@@ -45,7 +45,7 @@ export function GoogleAuthButton({
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?${query}`,
+        redirectTo: `${window.location.origin}/auth/callback?${query}&provider=${provider}`,
       },
     });
     // Sucesso: o browser é redirecionado pro provider (não chega aqui). Só cai neste

@@ -342,6 +342,12 @@ model CustomerAccount {
   /// no perfil (web e app), igual ao reviewInvitesEnabled. false = não cutuca por
   /// nenhum canal (ver lib/comms/return-reminder.ts).
   returnRemindersEnabled   Boolean   @default(true)
+  /// Refresh token da Apple (criptografado com encryptSecret), guardado no login com
+  /// Apple só pra REVOGAR na exclusão da conta (exigência da App Store). null = nunca
+  /// entrou com Apple. appleClientId = quem emitiu (Services ID na web, bundle ID no app):
+  /// o revoke tem que usar o mesmo client_id.
+  appleRefreshToken        String?
+  appleClientId            String?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 

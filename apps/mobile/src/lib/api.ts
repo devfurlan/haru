@@ -394,7 +394,11 @@ export const api = {
   }) => request<{ ok: true }>('/auth/signup', { method: 'POST', body: JSON.stringify(input) }),
   // Pós-login com Google: garante o CustomerAccount (a sessão já existe). 409 = e-mail
   // já usado por conta de senha.
-  oauthEnsure: () => request<{ ok: true }>('/auth/oauth', { method: 'POST' }),
+  oauthEnsure: (appleAuthorizationCode?: string | null) =>
+    request<{ ok: true }>('/auth/oauth', {
+      method: 'POST',
+      ...(appleAuthorizationCode ? { body: JSON.stringify({ appleAuthorizationCode }) } : {}),
+    }),
   tenant: (slug: string) => request<PublicTenant>(`/tenants/${slug}`),
   // Diretório: com lat/lng ordena por proximidade; com q filtra por nome. Combináveis.
   searchTenants: (params: { q?: string; lat?: number; lng?: number }) => {
