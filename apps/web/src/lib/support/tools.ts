@@ -200,7 +200,7 @@ export async function executeSupportTool(
       if (!account) return json({ error: 'indisponível' });
       const q = str(args.q).trim();
       if (q.length < 2) return json({ resultados: [] });
-      const rows = await searchDirectory({ q, limit: 10 });
+      const rows = await searchDirectory({ q, limit: 10, viewerEmail: account.email });
       return json({ resultados: rows.map((r) => ({ nome: r.name, slug: r.slug })) });
     }
 

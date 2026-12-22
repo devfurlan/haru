@@ -18,6 +18,7 @@ export async function GET(req: Request) {
     q: sp.get('q') ?? undefined,
     lat: latRaw?.trim() ? Number(latRaw) : NaN,
     lng: lngRaw?.trim() ? Number(lngRaw) : NaN,
+    viewerEmail: account.email,
   });
   return Response.json({ results });
 }

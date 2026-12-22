@@ -8,6 +8,12 @@ import { matchesSearch } from '@haru/shared';
 
 import { openStatus } from '@/lib/business-hours';
 
+// Estabelecimento de demonstração da revisão da App Store: só a conta de teste (a que a
+// Apple usa) o enxerga na busca. O link direto (/slug) continua abrindo pra qualquer um.
+// ponytail: um par fixo no código; virar coluna em Tenant se surgir um segundo caso.
+const DEMO_TENANT_SLUG = 'braulio-barber-5wlrce';
+const DEMO_CUSTOMER_EMAIL = 'test.client@demandae.com';
+
 export type DirectoryTenant = {
   id: string;
   name: string;
@@ -45,6 +51,8 @@ export async function searchDirectory(opts: {
   lat?: number;
   lng?: number;
   limit?: number;
+  /** E-mail do cliente logado - decide se o estabelecimento de demonstração aparece. */
+  viewerEmail: string;
 }): Promise<DirectoryTenant[]> {
   const q = opts.q?.trim() ?? '';
   const hasName = q.length >= 2;
@@ -56,7 +64,10 @@ export async function searchDirectory(opts: {
   // ponytail: carrega todos os tenants públicos e filtra/ordena em JS. Diretório é pequeno;
   // trocar por pg_trgm/unaccent + índice GIN (+ haversine em SQL) quando a tabela crescer.
   const rows = await prisma.tenant.findMany({
-    where: { publicBookingEnabled: true },
+    where: {
+      publicBookingEnabled: true,
+      ...(opts.viewerEmail === DEMO_CUSTOMER_EMAIL ? {} : { slug: { not: DEMO_TENANT_SLUG } }),
+    },
     select: {
       id: true,
       name: true,

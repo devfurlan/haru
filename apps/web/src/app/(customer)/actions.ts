@@ -452,8 +452,8 @@ export async function searchTenants(opts: {
   lat?: number;
   lng?: number;
 }): Promise<DirectoryTenant[]> {
-  await requireCustomerAccount();
-  return searchDirectory(opts);
+  const account = await requireCustomerAccount();
+  return searchDirectory({ ...opts, viewerEmail: account.email });
 }
 
 export type FavoriteItem = {

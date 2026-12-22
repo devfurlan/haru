@@ -37,12 +37,23 @@
         "EXPO_PUBLIC_SENTRY_DSN": "https://c01bddfccd9befed8d51242242357d16@o4511740808986624.ingest.us.sentry.io/4511751242317824",
         "EXPO_ROUTER_DISABLE_NATIVE_TABS_MD": "1"
       }
+    },
+    "simulator": {
+      "extends": "production",
+      "channel": "production",
+      "ios": {
+        "simulator": true
+      },
+      "autoIncrement": false
     }
   },
   "submit": {
     "production": {
       "android": {
         "track": "internal"
+      },
+      "ios": {
+        "ascAppId": "6850030353"
       }
     }
   }
